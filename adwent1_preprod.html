@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Adwentowy Kalendarz Kanban (minimal)</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='14' width='44' height='36' rx='6' fill='%23111'/%3E%3Cpath d='M22 22v20M32 22v20M42 22v20' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#ffffff" />
+  <style>
+    /* ===== Reset ===== */
+    *,*::before,*::after{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; text-rendering:optimizeLegibility}
+    img,svg{display:block; max-width:100%}
+    button{all:unset; display:inline-block; cursor:pointer}
+
+    /* ===== Tokens (minimal, bez gradientów) ===== */
+    :root{
+      --bg:#ffffff;
+      --text:#0b1120;
+      --muted:#4b5563;
+      --line:#d4d4d8;
+      --line-strong:#a1a1aa;
+      --radius-sm:10px;
+      --radius-md:18px;
+      --radius-lg:26px;
+      --font-sans:-apple-system, BlinkMacSystemFont, system-ui, -system-ui, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif;
+      --green:#4f9c6b;
+      --pine:#0f766e;
+      --red:#dc5b5b;
+      --berry:#b3476d;
+      --gold:#e0ad48;
+      --blue:#4f82c8;
+      --cream:#f4eee1;
+      --grey:#c7ccd9;
+      --shadow:0 10px 30px rgba(15,23,42,.16);
+      --modal-size:520px;
+    }
+
+    body{
+      background:var(--bg);
+      color:var(--text);
+      font-family:var(--font-sans);
+      letter-spacing:.1px;
+    }
+
+    .wrap{max-width:1040px; margin-inline:auto; padding: clamp(20px, 4vw, 48px);}
+
+    header{display:grid; gap:14px; margin-bottom:24px}
+    .powered{font-size:13px; color:var(--muted); letter-spacing:.25px; margin-bottom:-4px; text-align:right}
+    .powered strong{color:var(--pine); font-weight:800}
+    .eyebrow{font-size:12px; color:var(--muted); letter-spacing:.35px; text-transform:uppercase}
+    .title{font-size: clamp(26px, 6vw, 48px); line-height:1.1; font-weight:800; color:var(--text)}
+    .sub{color:var(--muted); font-size: clamp(14px, 2.4vw, 18px); max-width:72ch; line-height:1.6}
+
+    /* ===== Card ===== */
+    .card{background:#fff; border:1px solid var(--line); border-radius:var(--radius-lg); padding: clamp(14px, 2.4vw, 22px)}
+    .toolbar{display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:12px}
+    .badge{border:1px solid var(--line); padding:6px 10px; border-radius:999px; font-size:12px; color:var(--muted)}
+    .legend{display:flex; gap:10px; align-items:center; color:var(--muted); font-size:12px}
+    .dot{width:8px; height:8px; border-radius:50%; background:#111}
+    .dot.ok{opacity:.85}
+    .dot.wait{opacity:.45}
+    .dot.lock{opacity:.15}
+
+    /* ===== Grid ===== */
+    .grid{display:grid; grid-template-columns:repeat(3, 1fr); gap:12px}
+
+    /* ===== Tile ===== */
+    .tile{position:relative; background:#fff; border:1px solid var(--line); border-radius:var(--radius-md); padding:12px; aspect-ratio:1/1; box-shadow:var(--shadow);}
+    .tile:focus{outline:2px solid #111; outline-offset:2px}
+    .num{position:absolute; top:8px; left:10px; font-weight:700; font-variant-numeric:tabular-nums; color:#111; opacity:.18}
+    .art{display:grid; place-items:center; height:100%}
+    .art svg{width:84%; height:auto}
+
+    .padlock{position:absolute; top:8px; right:10px; width:18px; height:18px; opacity:.7}
+
+    .tile-locked{cursor:not-allowed; opacity:.78;}
+    .tile-locked .padlock{opacity:1;}
+    .tile-open .padlock{display:none;}
+
+    @keyframes tileShake{
+      0%{transform:translateX(0);}
+      25%{transform:translateX(-3px);}
+      50%{transform:translateX(3px);}
+      75%{transform:translateX(-2px);}
+      100%{transform:translateX(0);}
+    }
+    .tile-shake{animation:tileShake .22s ease-out;}
+
+    @keyframes pulseBorder{
+      0%{box-shadow:0 0 0 0 rgba(15,118,110,.4);}
+      100%{box-shadow:0 0 0 10px rgba(15,118,110,0);}
+    }
+    .tile-today{
+      border-color:var(--pine);
+      box-shadow:0 0 0 1px var(--pine), var(--shadow);
+      animation:pulseBorder 1.6s ease-out infinite;
+    }
+
+    .open-tag{
+      position:absolute;
+      top:8px;
+      right:10px;
+      font-size:11px;
+      color:#14532d;
+      background:#dcfce7;
+      border:1px solid #86efac;
+      padding:4px 8px;
+      border-radius:999px;
+      font-weight:600;
+      letter-spacing:.2px;
+    }
+
+    /* ===== Modal ===== */
+    dialog#tipModal{
+      width:min(var(--modal-size),92vw);
+      height:min(var(--modal-size),92vw);
+      border:1px solid var(--line);
+      border-radius:var(--radius-lg);
+      padding:0;
+      box-shadow:var(--shadow);
+      display:none;
+      flex-direction:column;
+    }
+    dialog#tipModal[open]{
+      display:flex;
+    }
+    dialog::backdrop{backdrop-filter: blur(2px); background: rgba(0,0,0,.35)}
+    dialog[closing]{opacity:0; transform:scale(0.98); transition:all .15s ease}
+    .modal-head{display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--line)}
+    .modal-title{display:flex; align-items:center; gap:10px; font-weight:800}
+     .modal-body{padding:16px; overflow:auto; flex:1; background:var(--cream);} 
+    .tip{font-size: clamp(16px, 2.6vw, 20px); line-height:1.7}
+    .meta{margin-top:12px; color:var(--muted); font-size:13px}
+    .close{padding:8px 10px; border:1px solid var(--line); border-radius:999px}
+
+    /* ===== Footer ===== */
+    footer{margin-top:18px; color:var(--muted); font-size:12px; display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap}
+    .kbd{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size:11px; padding:.15rem .4rem; border-radius:6px; border:1px solid var(--line); background:#f9fafb}
+
+    @media (max-width: 680px){ .grid{grid-template-columns: 1fr 1fr} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="powered">Powered by <strong>Kanbanologia</strong></div>
+      <div class="eyebrow">Adwent × Kanban × Zespół</div>
+      <h1 class="title">Adwentowy Kalendarz Kanban</h1>
+      <p class="sub">Cześć!<br><br>
+Codziennie odkryjesz jeden praktyczny tip lub mikro-lekcję, które możesz od razu wdrożyć w swoim Zespole.<br>
+15 dni roboczych → 15 krótkich usprawnień<br>
+(a gdzieś w środku ukryłem mały prezent ode mnie)<br><br>
+Nie spoileruję — po prostu odkrywaj dalej.<br><br>
+Dostęp odblokowuje się tylko dla bieżącego dnia (poniedziałek–piątek).<br>
+Dzięki temu na koniec każdego dnia wdrożysz jedną małą zmianę,<br>
+która — jak to zwykle bywa w Kanbanie — może zrobić dużą różnicę.<br><br>
+Mała zmiana → duży efekt.</p>
+    </header>
+
+    <section aria-labelledby="gridTitle" class="card">
+      <div class="toolbar">
+        <div class="badge" id="gridTitle">Sezon: <span id="seasonLabel">—</span></div>
+        <div class="legend" aria-label="Legenda">
+          <span class="dot ok"></span> otwarte
+          <span class="dot wait"></span> dostępne dziś
+          <span class="dot lock"></span> zablokowane (jeszcze)
+        </div>
+      </div>
+      <div class="grid" id="grid" role="list" aria-describedby="gridTitle"></div>
+    </section>
+
+    <footer>
+      <div>Wskazówka: <span class="kbd">Enter</span> zamyka okno z tipem.</div>
+      <div id="progressInfo" aria-live="polite"></div>
+    </footer>
+  </div>
+
+  <!-- Modal -->
+  <dialog id="tipModal" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <div class="modal-title">
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 3l2.2 4.5 5 .7-3.6 3.5.8 5-4.4-2.3L8.6 16l.8-5L5.8 8.2l5-.7L12 3z" fill="#111"/></svg>
+        <span id="modalTitle">Dzień</span>
+      </div>
+      <button id="closeModal" class="close" aria-label="Zamknij">Zamknij</button>
+    </div>
+    <div class="modal-body">
+      <div id="tipText" class="tip"></div>
+      <div id="tipMeta" class="meta"></div>
+    </div>
+  </dialog>
+
+  <script>
+    // ===== Utilities: daty robocze w grudniu (1–24), 15 dni =====
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Warsaw';
+
+    function startOfDay(d){ const x = new Date(d); x.setHours(0,0,0,0); return x }
+    function isWorkday(d){ const wd = d.getDay(); return wd !== 0 && wd !== 6 }
+
+    function seasonYear(now = new Date()){
+      // Jeśli dziś po 24 grudnia — planuj na przyszły rok; jeśli wcześniej — bieżący
+      const y = now.getFullYear();
+      const after = new Date(y, 11, 25); // 25 grudnia
+      return (now >= after) ? y + 1 : y;
+    }
+
+    function computeBusinessDays(y){
+      const days = [];
+      const start = new Date(y, 10, 16); // 16 listopada (10 = listopad)
+      for(let i = 0; i < 15; i++){
+        const d = new Date(start);
+        d.setDate(start.getDate() + i);
+        days.push(d);
+      }
+      return days;
+    }
+
+
+    // ===== Kolorowe, płaskie ilustracje (stonowana paleta) =====
+    const arts = [
+      // 1: Choinka
+      () => `
+<svg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg' aria-hidden='true'>
+  <g>
+    <polygon points='60,18 40,44 80,44' fill='var(--pine)'/>
+    <polygon points='60,36 34,68 86,68' fill='var(--green)'/>
+    <rect x='56' y='70' width='8' height='12' rx='2' fill='var(--gold-800)'/>
+    <rect x='30' y='82' width='60' height='6' rx='3' fill='var(--grey)'/>
+  </g>
+</svg>`,
+      // 2: Prezent
+      () => `
+<svg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'>
+  <rect x='24' y='44' width='72' height='54' rx='10' fill='var(--cream)' stroke='var(--line)'/>
+  <rect x='24' y='66' width='72' height='6' fill='var(--gold)'/>
+  <rect x='56' y='44' width='8' height='54' fill='var(--red)'/>
+  <circle cx='60' cy='44' r='10' fill='var(--red)'/>
+</svg>`,
+      // 3: Płatek śniegu
+      () => `
+<svg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'>
+  <circle cx='60' cy='60' r='32' fill='var(--blue)' opacity='.18'/>
+  <g fill='none' stroke='var(--blue)' stroke-width='3' stroke-linecap='round'>
+    <path d='M60 22v76M22 60h76M35 35l50 50M35 85l50-50'/>
+  </g>
+</svg>`,
+      // 4: Dzwonek
+      () => `
+<svg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'>
+  <path d='M36 74h48l-6-8V56a18 18 0 00-36 0v10l-6 8z' fill='var(--gold)'/>
+  <circle cx='60' cy='84' r='4' fill='var(--gold-800)'/>
+</svg>`,
+      // 5: Bombka
+      () => `
+<svg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'>
+  <rect x='54' y='26' width='12' height='10' rx='3' fill='var(--grey)'/>
+  <circle cx='60' cy='64' r='28' fill='var(--berry)'/>
+  <rect x='40' y='64' width='8' height='16' rx='2' fill='var(--cream)'/>
+  <rect x='56' y='56' width='8' height='24' rx='2' fill='var(--cream)'/>
+  <rect x='72' y='66' width='8' height='14' rx='2' fill='var(--cream)'/>
+</svg>`,
+      // 6: Rękawiczka
+      () => `
+<svg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'>
+  <path d='M42 52a12 12 0 0124 0v8h8a10 10 0 110 20H56l-6 6-8-8V52z' fill='var(--blue)'/>
+  <rect x='40' y='78' width='20' height='8' rx='3' fill='var(--cream)'/>
+</svg>`,
+      // 7: Laska cukrowa
+      () => `
+<svg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'>
+  <path d='M72 46a12 12 0 10-24 0v42' stroke='var(--red)' stroke-width='8' fill='none' stroke-linecap='round'/>
+  <path d='M68 46a8 8 0 10-16 0v42' stroke='var(--cream)' stroke-width='4' fill='none' stroke-linecap='round'/>
+</svg>`,
+      // 8: Wianek
+      () => `
+<svg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'>
+  <circle cx='60' cy='60' r='30' fill='var(--green)'/>
+  <circle cx='60' cy='60' r='22' fill='none' stroke='var(--cream)' stroke-width='6' stroke-dasharray='8 8'/>
+  <circle cx='60' cy='88' r='6' fill='var(--red)'/>
+</svg>`,
+      // 9: Sanki
+      () => `
+<svg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'>
+  <rect x='36' y='64' width='10' height='14' rx='2' fill='var(--blue)'/>
+  <rect x='52' y='58' width='10' height='20' rx='2' fill='var(--green)'/>
+  <rect x='68' y='68' width='10' height='10' rx='2' fill='var(--red)'/>
+  <path d='M28 80h64l6 8H24' fill='none' stroke='var(--grey)' stroke-width='4' stroke-linecap='round'/>
+</svg>`,
+      // 10: Skarpeta
+      () => `
+<svg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'>
+  <path d='M44 36h28v22c0 10-8 18-18 18h-10V36z' fill='var(--red)'/>
+  <rect x='44' y='28' width='28' height='10' rx='4' fill='var(--cream)'/>
+</svg>`,
+      // 11: Kubek kakao
+      () => `
+<svg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'>
+  <rect x='32' y='46' width='44' height='32' rx='8' fill='var(--blue)'/>
+  <path d='M76 52h8c6 0 6 12 0 12h-8' fill='none' stroke='var(--blue)' stroke-width='6' stroke-linecap='round'/>
+  <rect x='36' y='52' width='36' height='6' rx='3' fill='var(--cream)' opacity='.8'/>
+</svg>`,
+      // 12: Gwiazda
+      () => `
+<svg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'>
+  <polygon points='60,24 68,42 88,44 73,58 77,78 60,69 43,78 47,58 32,44 52,42' fill='var(--gold)'/>
+</svg>`,
+      // 13: Świeca
+      () => `
+<svg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'>
+  <rect x='52' y='46' width='16' height='36' rx='6' fill='var(--cream)' stroke='var(--line)'/>
+  <path d='M60 30c8 6 8 14 0 14s-8-8 0-14z' fill='var(--gold)'/>
+  <rect x='46' y='84' width='28' height='6' rx='3' fill='var(--grey)'/>
+</svg>`,
+      // 14: Zegar (WIP)
+      () => `
+<svg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'>
+  <circle cx='60' cy='60' r='34' fill='var(--cream)' stroke='var(--line)'/>
+  <path d='M60 60V36M60 60l16 10' stroke='var(--pine)' stroke-width='4' stroke-linecap='round'/>
+</svg>`,
+      // 15: Mini tablica Kanban
+      () => `
+<svg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'>
+  <rect x='22' y='36' width='76' height='48' rx='10' fill='var(--cream)' stroke='var(--line)'/>
+  <rect x='32' y='44' width='10' height='26' rx='3' fill='var(--blue)'/>
+  <rect x='54' y='44' width='10' height='26' rx='3' fill='var(--green)'/>
+  <rect x='76' y='44' width='10' height='26' rx='3' fill='var(--red)'/>
+</svg>`
+    ];
+
+
+    // ===== 15 pro tipów kanban (PL) =====
+        const tips = [
+  `<strong>Działanie na dzisiaj:</strong> Zdefiniuj limit WIP dla jednej kolumny.<br><br><strong>Korzyść:</strong> Od razu widać, kiedy praca zaczyna się kumulować i przepływ zwalnia.<br><br><strong>Dodatkowo:</strong> Nawet jeden limit wymusza skupienie na kończeniu zadań i szybko pokazuje, gdzie proces faktycznie się zatyka.<br><br><strong>ROI:</strong> Mniej pracy „w toku” w kluczowym miejscu przekłada się na krótszy Lead Time i szybsze dostarczanie funkcji.`,
+  `<strong>Działanie na dzisiaj:</strong> Zamień statusy „ogólne” na rzeczywiste kroki przepływu.<br><br><strong>Korzyść:</strong> W końcu zobaczycie bardziej szczegółowo jak wygląda sekwencja Waszego procesu.<br><br><strong>Dodatkowo:</strong> Możliwe, że odkryjecie kroki, które do tej pory nie były zwizualizowane.<br><br><strong>ROI:</strong> Dokładniejszy obraz pracy pozwala na podejmowanie bardziej optymalnych decyzji.`,
+  `<strong>Działanie na dzisiaj:</strong> Mierz Lead Time i Cycle Time — analizuj mediany.<br><br><strong>Korzyść:</strong> Otrzymujesz rzeczywistą przewidywalność dostarczania zadań, niezakłóconą przez rzadkie, skrajne przypadki (w przeciwieństwie do średniej).<br><br><strong>Dodatkowo:</strong> Analiza trendów mediany pozwala rozpoznawać pogorszenie przepływu na wczesnym etapie.<br><br><strong>ROI:</strong> Używanie metryk to lepsza przewidywalność, która zmniejsza ryzyko błędnych zobowiązań wobec interesariuszy i pozwala efektywniej planować prace.`,
+  `<strong>Działanie na dzisiaj:</strong> Codzienne stand-upy róbcie przy tablicy od prawej do lewej.<br><br><strong>Korzyść:</strong> Zespół koncentruje się na kończeniu pracy, co bezpośrednio zwiększa przepustowość.<br><br><strong>Dodatkowo:</strong> Ta struktura stand-upu wspiera współpracę i ogranicza rozpoczynanie nowych zadań bez potrzeby.<br><br><strong>ROI:</strong> Szybsze domykanie zadań pozwala częściej dostarczać wartość biznesową.`,
+  `<strong>Działanie na dzisiaj:</strong> Ustal jakie macie klasy serwisu.<br><br><strong>Korzyść:</strong> Priorytety stają się jasne, stabilne i wspólne dla wszystkich.<br><br><strong>Dodatkowo:</strong> Klasy serwisu ograniczają konflikty o terminy, bo każdy element pracy ma ustalone zasady obsługi.<br><br><strong>ROI:</strong> Jasne priorytety minimalizują nieefektywne inwestycje czasu w działania o niskiej wartości biznesowej.`,
+  `<strong>Działanie na dzisiaj:</strong> Używaj polityk wejścia/wyjścia (DoR/DoD) z checklistą.<br><br><strong>Korzyść:</strong> Praca wchodzi do procesu dobrze przygotowana i wychodzi naprawdę skończona.<br><br><strong>Dodatkowo:</strong> Mniej poprawek i odsyłania zadań „do poprawy”.<br><br><strong>ROI:</strong> Mniej chaosu, mniej poprawiania, więcej czasu na realny progres.`,
+  `<strong>Działanie na dzisiaj:</strong> Rób cotygodniowy flow review.<br><br><strong>Korzyść:</strong> Widzisz, gdzie spowalnia przepływ i co trzeba poprawić.<br><br><strong>Dodatkowo:</strong> Pracujesz na danych, nie na domysłach.<br><br><strong>ROI:</strong> Lepszy flow zwiększa przepustowość bez dokładania ludzi.`,
+  `<strong>Działanie na dzisiaj:</strong> Oznaczaj blokery wpisując przyczynę blokady.<br><br><strong>Korzyść:</strong> Blokady są dobrze widoczne i powstaje historia dlaczego coś się zablokowało (do późniejszej analizy).<br><br><strong>Dodatkowo:</strong> Jasne oznaczenie, wyróżnienie zablokowanego zadania przykuwa uwagę – musimy działać.<br><br><strong>ROI:</strong> Jak najszybsze odblokowanie zadania to szybsza wartość i lepszy przepływ całego systemu.`,
+  `<strong>Działanie na dzisiaj:</strong> Spróbujcie zastosować metodę „small enough”.<br><br><strong>Korzyść:</strong> Nie tracicie czasu na długie estymowanie, a zadania szybciej przechodzą przez cały proces.<br><br><strong>Dodatkowo:</strong> Problemy wychodzą wcześniej, nie na końcu sprintu czy releasu.<br><br><strong>ROI:</strong> Szybsze dowożenie funkcji = szybszy feedback = szybszy zwrot (+ oszczędność dużej ilości czasu).`,
+  `<strong>Działanie na dzisiaj:</strong> Dodaj bufory przed niestabilnymi krokami (np. testy).<br><br><strong>Korzyść:</strong> Przepływ pracy staje się płynniejszy i bardziej transparentny.<br><br><strong>Dodatkowo:</strong> Przestajecie przerzucać zadania do kolejnego kroku bez zastanowienia.<br><br><strong>ROI:</strong> Mniej przestojów i spokojniejszy, stabilny proces.`,
+  `<strong>Działanie na dzisiaj:</strong> Wizualizuj wiek pracy (aging) – BARDZO WAŻNE.<br><br><strong>Korzyść:</strong> Od razu widać zadania, które wiszą za długo.<br><br><strong>Dodatkowo:</strong> Aging pomaga przewidzieć opóźnienia, zanim zrobi się za późno.<br><br><strong>ROI:</strong> Mniej przeterminowanych tematów i mniej kosztownych niespodzianek.`,
+  `<strong>Działanie na dzisiaj:</strong> Nie planuj na 100% przepustowości.<br><br><strong>Korzyść:</strong> Musisz mieć bufor na bugi, ekspedyty i zmiany priorytetów (100% zajętości to wielki błąd).<br><br><strong>Dodatkowo:</strong> Mniej multitaskingu, spóźnień i gaszenia pożarów.<br><br><strong>ROI:</strong> Spokojniejsza praca = większa przepustowość i mniej strat czasu.`,
+  `<strong>Działanie na dzisiaj:</strong> Zastanów się, czy w 2026 chcesz pracować na Kanbanie bardziej świadomie.<br><br><strong>Korzyść:</strong> Dobre szkolenie Kanban ustawia cały proces pracy na lata — to nie jest „jednorazowy warsztat”, tylko realna zmiana sposobu dostarczania pracy.<br><br><strong>Dodatkowo:</strong> Jeśli chcesz zrobić to ze mną, zostawiam kod ADWENT2025 — ważny do 31.01.2026, żebyś mógł spokojnie ogarnąć finansowanie już po przerwie świątecznej.<br><br><strong>ROI:</strong> Jedna poprawiona praktyka przepływu daje efekty szybciej niż większość „transformacji”.`,
+  `<strong>Działanie na dzisiaj:</strong> Ucz 5x „dlaczego”, ale nie zatrzymuj się, gdy kończą się „oczywiste” dowody.<br><br><strong>Korzyść:</strong> Rozwiązujesz prawdziwy problem, a nie tylko łatane symptomy.<br><br><strong>Dodatkowo:</strong> Unikasz „dorabiania sobie historii”, gdy nie ma danych.<br><br><strong>ROI:</strong> Problemy nie wracają jak bumerang.`,
+  `<strong>Działanie na dzisiaj:</strong> Wspieraj przepływ przez współpracę.<br><br><strong>Korzyść:</strong> Zadania szybciej przechodzą przez cały proces, bo ludzie pomagają sobie nawzajem.<br><br><strong>Dodatkowo:</strong> Pairing, swarming i wspólne domykanie roboty redukują zależności i zatory.<br><br><strong>ROI:</strong> Więcej rzeczy kończonych szybciej = szybsza wartość biznesowa.<br><br>Jeśli chciałbyś, żebym pomógł Ci wdrożyć te praktyki krok po kroku — odezwij się. Dobierzemy właściwe szkolenie do Twojej sytuacji.`
+];
+
+    // ===== Render =====
+    (function init(){
+      const now = new Date();
+      const y = seasonYear(now);
+      const days = computeBusinessDays(y);
+      const today = startOfDay(now);
+      const storageKey = `kanbanAdvent-${y}-fromNov16`;
+      const opened = new Set(JSON.parse(localStorage.getItem(storageKey) || '[]'));
+
+      // UI: nagłówek sezonu
+      const label = `${y}: ${days[0].toLocaleDateString('pl-PL',{day:'2-digit',month:'2-digit'})} – ${days[days.length-1].toLocaleDateString('pl-PL',{day:'2-digit',month:'2-digit'})}`;
+      document.getElementById('seasonLabel').textContent = label;
+
+      const grid = document.getElementById('grid');
+      grid.innerHTML = '';
+
+      let availableCount = 0, openedCount = 0;
+
+      days.forEach((date, idx) => {
+        const i = idx + 1;
+        const id = `day-${i}`;
+        // logika testowa:
+        // - pierwszy rząd (1–3) zawsze dostępny
+        // - drugi rząd (4–6): 4 = wg dzisiaj, 5 = wg jutra, 6 = wg pojutrza
+        // - reszta: standardowo tylko do dzisiaj
+        const tomorrow = new Date(today);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const dayAfter = new Date(today);
+        dayAfter.setDate(dayAfter.getDate() + 2);
+
+        let isAvailable = date.getTime() <= today.getTime();
+
+        const isToday = date.getTime() === today.getTime();
+        const isOpened = opened.has(i);
+        availableCount += isAvailable ? 1 : 0;
+        openedCount += isOpened ? 1 : 0;
+
+        const tile = document.createElement('button');
+        tile.className = 'tile';
+        if(!isAvailable) tile.classList.add('tile-locked');
+        if(isToday && isAvailable) tile.classList.add('tile-today');
+        tile.role = 'listitem';
+        tile.setAttribute('aria-label', `Dzień ${i}: ${date.toLocaleDateString('pl-PL', {weekday:'long', day:'2-digit', month:'long'})}`);
+        tile.id = id;
+
+        // Numer + grafika
+        const num = document.createElement('div'); num.className = 'num'; num.textContent = i;
+        const art = document.createElement('div'); art.className = 'art';
+        const artFn = arts[idx % arts.length];
+        art.innerHTML = artFn();
+        tile.append(num, art);
+
+        // Padlock (estetyczny, dyskretny) — nie blokuje interakcji
+        const pad = document.createElement('div'); pad.className='padlock';
+        pad.innerHTML = `<svg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg' aria-hidden='true'><path d='M8 11V8a4 4 0 118 0v3m-9 1h10a1 1 0 011 1v6a2 2 0 01-2 2H9a2 2 0 01-2-2v-6a1 1 0 011-1z' fill='none' stroke='var(--red)' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>`;
+        tile.append(pad);
+
+        if(isOpened){
+          tile.classList.add('tile-open');
+          const tag = document.createElement('div'); tag.className = 'open-tag'; tag.textContent = 'Otwarte';
+          tile.append(tag);
+        }
+
+        tile.addEventListener('click', () => {
+          if(!isAvailable){
+            tile.classList.remove('tile-shake');
+            void tile.offsetWidth;
+            tile.classList.add('tile-shake');
+            return;
+          }
+          openTip(i, date, storageKey, opened);
+        });
+        grid.append(tile);
+      });
+
+      document.getElementById('progressInfo').textContent = `Dostępne: ${availableCount}/15 · Otwarte: ${openedCount}/15`;
+    })();
+
+    // ===== Modal helpers =====
+    const modal = document.getElementById('tipModal');
+    const closeBtn = document.getElementById('closeModal');
+
+    function closeModal(){
+      if (!modal.open) return;
+      modal.setAttribute('closing','');
+      modal.addEventListener('transitionend', () => {
+        modal.removeAttribute('closing');
+        modal.close();
+      }, { once: true });
+    }
+
+    // ===== Modal logic =====
+    closeBtn.addEventListener('click', closeModal);
+
+    // Enter – zamyka
+    window.addEventListener('keydown', (e)=>{ if(e.key==='Enter' && modal.open) closeModal(); });
+
+    // Klik poza treścią (na backdropie) – zamyka
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+    function openTip(i, date, storageKey, openedSet){
+      const t = tips[i-1];
+      document.getElementById('modalTitle').textContent = `Dzień ${i} — ${date.toLocaleDateString('pl-PL',{weekday:'long', day:'2-digit', month:'long'})}`;
+      document.getElementById('tipText').innerHTML = t;
+      document.getElementById('tipMeta').textContent = 'Kanban to zarządzanie przepływem — obserwuj, mierz, usprawniaj.';
+      modal.showModal();
+
+      // zapisz jako otwarte
+      if(!openedSet.has(i)){
+        openedSet.add(i);
+        localStorage.setItem(storageKey, JSON.stringify(Array.from(openedSet)));
+        const tile = document.getElementById(`day-${i}`);
+        tile.classList.add('tile-open');
+        const tag = document.createElement('div'); tag.className = 'open-tag'; tag.textContent = 'Otwarte';
+        tile.append(tag);
+        // aktualizacja licznika
+        const text = document.getElementById('progressInfo').textContent;
+        const m = text.match(/Dostępne: (\d+)\/15 · Otwarte: (\d+)\/15/);
+        if(m){
+          const opened = Number(m[2]) + 1;
+          document.getElementById('progressInfo').textContent = `Dostępne: ${m[1]}/15 · Otwarte: ${opened}/15`;
+        }
+      }
+    }
+  </script>
+</body>
+</html>
