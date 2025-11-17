@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Forecast Master — When will it be done?</title>
+  <!-- Inline SVG favicon -->
+  <link rel="icon" href="data:image/svg+xml;utf8,
+    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>
+      <defs>
+        <linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>
+          <stop offset='0' stop-color='%2309f'/>
+          <stop offset='1' stop-color='%23a0f'/>
+        </linearGradient>
+      </defs>
+      <rect width='64' height='64' rx='14' fill='url(%23g)'/>
+      <g fill='white' opacity='0.95'>
+        <circle cx='18' cy='40' r='4'/>
+        <circle cx='30' cy='28' r='4'/>
+        <circle cx='42' cy='36' r='4'/>
+        <path d='M14 42 L26 30 L38 38 L50 22' stroke='white' stroke-width='4' fill='none' stroke-linecap='round' stroke-linejoin='round'/>
+      </g>
+    </svg>" />
+  <meta name="color-scheme" content="dark light" />
+  <style>
+    :root{
+      --bg: #0b0c10;
+      --panel: rgba(255,255,255,0.06);
+      --panel-strong: rgba(255,255,255,0.10);
+      --text: #e9eef7;
+      --muted:#a7b0c0;
+      --brand1:#52a8ff;
+      --brand2:#a07bff;
+      --accent:#00d1b2;
+      --danger:#ff6b6b;
+      --shadow: 0 10px 30px rgba(0,0,0,0.35);
+      --radius: 18px;
+    }
+    @media (prefers-color-scheme: light){
+      :root{
+        --bg: #f7f8fb;
+        --panel: rgba(0,0,0,0.04);
+        --panel-strong: rgba(0,0,0,0.07);
+        --text:#0d1220;
+        --muted:#5e6a7a;
+        --shadow: 0 18px 40px rgba(16,30,54,0.12);
+      }
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font: 16px/1.5 ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol";
+      color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, rgba(82,168,255,0.15), transparent 50%),
+        radial-gradient(1200px 600px at 90% -10%, rgba(160,123,255,0.15), transparent 50%),
+        var(--bg);
+      letter-spacing:0.2px;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+    header{max-width:1100px;margin:28px auto 10px;padding:0 20px}
+    /* LOGO */
+    .logo{
+      display:block;
+      height:44px; max-width:100%;
+      margin:0 0 18px 0;
+      filter: drop-shadow(0 6px 18px rgba(0,0,0,.25));
+    }
+    .brand{display:flex;align-items:center;gap:14px}
+    .brand-badge{
+      width:44px;height:44px;border-radius:12px;
+      background: linear-gradient(135deg, var(--brand1), var(--brand2));
+      box-shadow: var(--shadow);
+      display:grid;place-items:center;
+      color:white;font-weight:800;letter-spacing:1px;
+    }
+    h1{margin:0;font-weight:800;font-size:clamp(22px, 3.2vw, 34px);line-height:1.12; letter-spacing:0.2px}
+    .sub{color:var(--muted); margin-top:6px; max-width:65ch}
+
+    /* LAYOUT: zawsze pionowo (formularz nad wynikami) */
+    main{max-width:1100px;margin:16px auto 48px;padding:0 20px;display:grid;gap:18px}
+    /* celowo brak media query ustawiającej dwie kolumny */
+
+    section{
+      background:linear-gradient(180deg, var(--panel), transparent),
+                 color-mix(in oklab, var(--panel) 90%, transparent);
+      border:1px solid var(--panel-strong);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    form{padding:22px}
+    fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}
+    .row{display:grid; gap:10px}
+    @media(min-width:560px){
+      .row.grid-2{grid-template-columns:1fr 1fr}
+      .row.grid-3{grid-template-columns:repeat(3,1fr)}
+    }
+    label{font-weight:700; font-size:0.92rem}
+    input[type="date"], input[type="number"], input[type="text"]{
+      width:100%; appearance:none; padding:12px 14px;border-radius:12px;border:1px solid var(--panel-strong);
+      background: color-mix(in oklab, var(--bg) 86%, white 14%);
+      color:var(--text); outline:none; transition:0.2s border, 0.2s box-shadow; font-weight:600;
+    }
+    input::placeholder{color: color-mix(in oklab, var(--muted) 75%, transparent)}
+    input:focus{border-color: color-mix(in oklab, var(--brand1) 60%, var(--brand2) 40%); box-shadow:0 0 0 6px color-mix(in oklab, var(--brand1) 12%, transparent)}
+
+    .tp-span-select{
+      padding:8px 12px;
+      border-radius:999px;
+      border:1px solid var(--panel-strong);
+      background: color-mix(in oklab, var(--bg) 86%, white 14%);
+      color:var(--text);
+      font-weight:600;
+      outline:none;
+      transition:0.2s border, 0.2s box-shadow;
+    }
+    .tp-span-select:focus{
+      border-color: color-mix(in oklab, var(--brand1) 60%, var(--brand2) 40%);
+      box-shadow:0 0 0 6px color-mix(in oklab, var(--brand1) 12%, transparent);
+    }
+
+    .chips{display:flex; flex-wrap:wrap; gap:8px}
+    .chip{
+      padding:8px 12px;border-radius:999px;border:1px solid var(--panel-strong);
+      background: color-mix(in oklab, var(--panel) 70%, transparent);
+      color:var(--muted); font-weight:700; font-size:12px;
+    }
+    .btn{
+      display:inline-flex;align-items:center;gap:10px;
+      padding:12px 16px;border-radius:12px;border:1px solid var(--panel-strong);
+      background:linear-gradient(180deg, color-mix(in oklab, var(--brand1) 35%, var(--brand2) 65%), color-mix(in oklab, var(--brand1) 15%, var(--brand2) 85%));
+      color:#fff;font-weight:800;letter-spacing:0.3px; text-decoration:none; cursor:pointer;
+      box-shadow: var(--shadow);
+    }
+    .btn.secondary{background: transparent; color: var(--text); border: 1px dashed color-mix(in oklab, var(--brand1) 35%, var(--brand2) 65%)}
+    .btn:disabled{opacity:0.7; cursor:not-allowed}
+    .actions{display:flex; flex-wrap:wrap; gap:10px; margin-top:8px}
+    .muted{color:var(--muted); font-weight:600}
+    .help{font-size:12px; color:var(--muted)}
+    .inline-grid{display:grid; grid-template-columns:1fr auto; gap:10px; align-items:center}
+    .throughput-list{display:grid; gap:8px; margin-top:6px}
+    .tp-row{display:grid; grid-template-columns:1fr auto; gap:8px}
+    .tp-row button{border:0;background:transparent;color:var(--muted); font-weight:800;padding:0 8px; cursor:pointer; border-radius:10px}
+    .tp-row button:hover{color:var(--danger)}
+    .pill{display:inline-block; padding:8px 12px; border-radius:999px; background: color-mix(in oklab, var(--accent) 15%, transparent); border: 1px solid color-mix(in oklab, var(--accent) 35%, transparent); color: var(--text); font-weight:700; font-size:0.9rem}
+
+    /* Results */
+    #results{padding:0}
+    .res-head{padding:18px 20px;border-bottom:1px solid var(--panel-strong); display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap}
+    .res-body{padding:16px 16px 20px}
+    .kpis{display:grid; gap:10px}
+    @media(min-width:600px){ .kpis{ grid-template-columns: repeat(3,1fr)} }
+    .kpi{background: color-mix(in oklab, var(--panel) 50%, transparent); border:1px solid var(--panel-strong); border-radius:14px; padding:14px 14px 12px}
+    .kpi h3{margin:0 0 6px 0; font-size:0.9rem; color:var(--muted); font-weight:800; letter-spacing:.3px}
+    .kpi .value{font-size:clamp(18px, 3vw, 26px); font-weight:900}
+    .canvas-wrap{position:relative; background: color-mix(in oklab, var(--panel) 50%, transparent); border:1px solid var(--panel-strong); border-radius:14px; padding:10px; margin-top:12px; overflow:hidden}
+    svg{display:block; width:100%; height:auto}
+    .legend{display:flex; gap:10px; flex-wrap:wrap; margin-top:8px}
+    .legend span{font-size:12px; color:var(--muted); font-weight:700}
+    .badge{display:inline-flex; align-items:center; gap:6px}
+    .dot{width:10px; height:10px; border-radius:50%; background: var(--brand1)}
+    .dot2{background: var(--brand2)}
+    .dot3{background: var(--accent)}
+    .note{margin-top:10px; font-size:12px; color:var(--muted)}
+
+    .visually-hidden{position:absolute !important;height:1px;width:1px;overflow:hidden;clip:rect(1px,1px,1px,1px);white-space:nowrap}
+
+    .powered-by{font-weight:800; letter-spacing:.3px; color:var(--muted); margin:0 0 18px 0}
+    @media (prefers-color-scheme: light){ .powered-by{color:#6b7280} }
+
+    /* Smaller, lighter forecast text; only date stays bold */
+    #p50, #p85, #p95{
+      font-size: 0.9rem;
+      font-weight: 400;
+      line-height: 1.4;
+    }
+    #p50 strong, #p85 strong, #p95 strong{
+      font-weight: 700;
+      font-size: 1.8rem;
+      line-height: 1.1;
+      display: block;
+    }
+    .status-inline{
+      margin-left: 12px;
+      font-size: 0.85rem;
+    }
+    .res-head-main{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .kpis .kpi:nth-child(1){
+      background: color-mix(in oklab, #ffdddd 70%, transparent);
+    }
+    .kpis .kpi:nth-child(2){
+      background: color-mix(in oklab, #ddffdd 70%, transparent);
+    }
+    .kpis .kpi:nth-child(3){
+      background: color-mix(in oklab, #c0f0c0 70%, transparent);
+    }
+    .brand .credit{
+      font-size: 1rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+</style>
+
+</head>
+<body>
+<header>
+  <!-- LOGO (inline data URI) -->
+  <div class="powered-by">Powered by agilelabs.pl</div>
+<div class="brand">
+    <div class="brand-badge">FM</div>
+    <div>
+      <h1>Forecast Master — When will it be done?</h1>
+      <div class="sub">Forecast Master will compute your work finish date with use of Monte Carlo method.</div>
+      <div class="sub credit">All the credit goes to Troy Magennis</div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section aria-labelledby="formTitle">
+    <form id="mcForm" novalidate>
+      <h2 id="formTitle" class="visually-hidden">Simulation parameters</h2>
+      <fieldset>
+        <div class="row grid-2">
+          <div>
+            <label for="start">When your work will start?</label>
+            <input id="start" name="start" type="date" required />
+            <div class="help">The day from which progress is counted.</div>
+          </div>
+          <div>
+            <label for="tasks">How many tasks need to be done?</label>
+            <input id="tasks" name="tasks" type="number" min="1" step="1" placeholder="np. 120" required />
+            <div class="help">Total number of work items to complete.</div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="inline-grid">
+            <label>How many tasks has your team done per period? <span class="muted">(7–12 samples)</span></label>
+            <select id="tpSpan" class="tp-span-select" aria-label="Length of one throughput period">
+              <option value="1">per 1 week</option>
+              <option value="2">per 2 weeks</option>
+            </select>
+          </div>
+          <div id="tpList" class="throughput-list"></div>
+          <div class="actions">
+            <button type="button" class="btn secondary" id="addTp">+ Add week</button>
+          </div>
+          <div class="help">These can be your team’s historical throughputs per selected period (completed tasks in 1- or 2-week chunks).</div>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn" id="simulateBtn">Run simulation</button>
+        </div>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="results" aria-live="polite" aria-busy="false">
+    <div class="res-head">
+      <div class="res-head-main">
+        <div class="pill">Simulation results</div>
+        <span class="muted status-inline" id="status"></span>
+      </div>
+      <div class="chips">
+        <span class="chip">Percentiles: 50% • 85% • 95%</span>
+        <span class="chip">Visualization: distribution of completion dates</span>
+      </div>
+    </div>
+    <div class="res-body">
+      <div class="kpis">
+        <div class="kpi"><h3>P50 (median)</h3><div class="value" id="p50">—</div></div>
+        <div class="kpi"><h3>P85</h3><div class="value" id="p85">—</div></div>
+        <div class="kpi"><h3>P95</h3><div class="value" id="p95">—</div></div>
+      </div>
+
+      <div class="canvas-wrap">
+        <svg id="chart" viewBox="0 0 800 360" role="img" aria-label="Distribution of completion dates"></svg>
+      </div>
+      <div class="legend">
+        <span class="badge"><span class="dot"></span> Probability density</span>
+        <span class="badge"><span class="dot2"></span> Timeline</span>
+        <span class="badge"><span class="dot3"></span> P50 / P85 / P95 lines</span>
+      </div>
+
+    </div>
+  </section>
+</main>
+
+<script>
+/* ======= Utilities ======= */
+const fmtPL = new Intl.DateTimeFormat('en-GB', { weekday:'short', year:'numeric', month:'short', day:'numeric' });
+const fmtShort = new Intl.DateTimeFormat('en-GB', { year:'numeric', month:'short', day:'numeric' });
+
+function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+function percentile(sortedArr, p){
+  if(sortedArr.length===0) return NaN;
+  const idx = (sortedArr.length - 1) * p;
+  const lo = Math.floor(idx), hi = Math.ceil(idx);
+  if (lo === hi) return sortedArr[lo];
+  const w = idx - lo;
+  return sortedArr[lo]*(1-w) + sortedArr[hi]*w;
+}
+function addDays(date, days){ const d = new Date(date); d.setDate(d.getDate() + days); return d; }
+function isWeekend(d){ const day = d.getDay(); return day === 0 || day === 6; }
+
+/* ======= Dynamic throughput inputs ======= */
+const tpList = document.getElementById('tpList');
+const addBtn = document.getElementById('addTp');
+const demoBtn = document.getElementById('demo');
+const statusEl = document.getElementById('status');
+const weekendsEl = document.getElementById('weekends');
+const MIN_TP=7, MAX_TP=12;
+
+function makeTpRow(value=''){
+  const row = document.createElement('div'); row.className = 'tp-row';
+  const input = document.createElement('input');
+  input.type = 'number'; input.min='0'; input.step='1'; input.placeholder='np. 10'; input.value = value; input.required = true;
+  const del = document.createElement('button'); del.type='button'; del.title='Delete'; del.textContent = '✕';
+  del.addEventListener('click', ()=>{
+    if(tpList.children.length <= MIN_TP){ pulse(statusEl, `At least ${MIN_TP} samples are required.`, true); return; }
+    row.remove();
+  });
+  row.append(input, del); return row;
+}
+function ensureMinRows(){ while(tpList.children.length < MIN_TP){ tpList.appendChild(makeTpRow('')); } }
+addBtn.addEventListener('click', ()=>{
+  if(tpList.children.length >= MAX_TP){ pulse(statusEl, `At most ${MAX_TP} samples are required.`, true); return; }
+  tpList.appendChild(makeTpRow(''));
+});
+if(demoBtn){
+  demoBtn.addEventListener('click', ()=>{
+    tpList.innerHTML='';
+    const demo = [7,8,9,10,11,12,13,15,9,10,12,14].slice(0, 10 + Math.floor(Math.random()*3));
+    demo.forEach(v => tpList.appendChild(makeTpRow(String(v))));
+    document.getElementById('tasks').value = 120;
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    document.getElementById('start').value = `${yyyy}-${mm}-${dd}`;
+    pulse(statusEl, 'Loaded sample data.');
+  });
+}
+function pulse(el, msg, danger=false){
+  el.textContent = msg;
+  el.style.color = danger ? 'var(--danger)' : 'var(--muted)';
+  el.animate([{opacity:.3},{opacity:1}],{duration:300});
+}
+ensureMinRows();
+
+/* ======= Monte Carlo ======= */
+function simulate({startDate, totalTasks, samples, runs=20000, includeWeekends=true, periodWeeks=1}){
+  // Clean and validate samples – mirror the working React implementation
+  const cleaned = samples
+    .map(v => Number(v))
+    .map(v => (Number.isFinite(v) && v > 0 ? v : 0));
+
+  if(cleaned.length < MIN_TP) throw new Error(`Provide at least ${MIN_TP} poprawnych samples are required.`);
+  if(cleaned.length > MAX_TP) throw new Error(`At most ${MAX_TP} samples are required.`);
+  if(totalTasks <= 0) throw new Error(`Total tasks musi być > 0.`);
+  if(runs < 1000) throw new Error(`Increase the number of runs (min 1000).`);
+
+  const allZeroOrNeg = cleaned.every(n => n <= 0);
+  if(allZeroOrNeg) throw new Error('All throughput samples are zero. Add some positive values.');
+
+  const iterations = Math.max(1000, Math.min(200000, Math.floor(runs)));
+  const MAX_STEPS = 3650;
+
+  const stepCounts = new Array(iterations);
+
+  // Core Monte Carlo loop: each step is one SAMPLE PERIOD (1 or 2 weeks)
+  for(let i = 0; i < iterations; i++){
+    let remaining = totalTasks;
+    let steps = 0;
+
+    while(remaining > 0 && steps < MAX_STEPS){
+      const t = cleaned[Math.floor(Math.random() * cleaned.length)];
+      const done = Math.max(0, Math.floor(t));
+      remaining -= done;
+      steps += 1;
+
+      // Safety: if all samples floor to 0, break to avoid infinite loop
+      if(done === 0 && cleaned.every(n => Math.floor(Math.max(0, n)) === 0)){
+        steps = MAX_STEPS;
+        break;
+      }
+    }
+    stepCounts[i] = steps;
+  }
+
+  const validSteps = stepCounts.filter(d => Number.isFinite(d) && d > 0 && d < MAX_STEPS);
+  if(validSteps.length === 0) throw new Error('Simulation produced no valid results. Check your inputs.');
+
+  // Convert steps (periods) -> days
+  const durations = validSteps.map(w => w * 7 * periodWeeks).sort((a,b)=>a-b);
+
+  // Percentiles in days
+  const p50d = percentile(durations, 0.50);
+  const p85d = percentile(durations, 0.85);
+  const p95d = percentile(durations, 0.95);
+
+  // Map percentiles to calendar dates (floor the day counts, no "-1" offset)
+  const p50 = addDays(startDate, Math.floor(p50d));
+  const p85 = addDays(startDate, Math.floor(p85d));
+  const p95 = addDays(startDate, Math.floor(p95d));
+
+  return {durations, p50, p85, p95};
+}
+/* ======= Chart (SVG) ======= */
+function renderChart(svg, durations, startDate, pcts){
+  const width = 800, height = 360, pad = {l:56, r:24, t:24, b:48};
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  while(svg.firstChild) svg.removeChild(svg.firstChild);
+
+  const minD = durations[0], maxD = durations[durations.length-1];
+  const range = Math.max(1, maxD - minD);
+  const binCount = Math.max(20, Math.min(80, Math.round(Math.sqrt(durations.length)/2)));
+  const binW = Math.max(1, Math.round(range/binCount));
+  const bins = new Map();
+  for(const d of durations){
+    const b = minD + Math.floor((d - minD)/binW)*binW;
+    bins.set(b, (bins.get(b)||0)+1);
+  }
+  const series = Array.from(bins.entries()).sort((a,b)=>a[0]-b[0]).map(([x,c])=>({x, y:c/durations.length}));
+
+  const xMin = minD - 1, xMax = maxD + 1;
+  const yMax = Math.max(...series.map(s=>s.y)) * 1.2;
+  const x = d => pad.l + ( (d - xMin) / (xMax - xMin) ) * (width - pad.l - pad.r);
+  const y = v => height - pad.b - ( v / yMax ) * (height - pad.t - pad.b);
+
+  const axis = document.createElementNS('http://www.w3.org/2000/svg','g');
+  axis.setAttribute('stroke','currentColor'); axis.setAttribute('fill','none'); axis.setAttribute('opacity','0.6');
+  const xAxis = document.createElementNS('http://www.w3.org/2000/svg','path');
+  xAxis.setAttribute('d', `M${pad.l},${height-pad.b} H${width-pad.r}`); axis.appendChild(xAxis);
+
+  const tickStep = Math.max(1, Math.round((xMax-xMin)/6));
+  for(let d=minD; d<=maxD; d+=tickStep){
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    const xx = x(d);
+    const t = document.createElementNS('http://www.w3.org/2000/svg','path');
+    t.setAttribute('d', `M${xx},${height-pad.b} v8`); t.setAttribute('stroke-width','1.5'); g.appendChild(t);
+    const lab = document.createElementNS('http://www.w3.org/2000/svg','text');
+    lab.setAttribute('x', xx); lab.setAttribute('y', height-pad.b+24); lab.setAttribute('text-anchor','middle');
+    lab.setAttribute('font-size','12'); lab.setAttribute('fill','currentColor');
+    lab.textContent = fmtShort.format(addDays(startDate, d-1));
+    g.appendChild(lab); axis.appendChild(g);
+  }
+  const yAxis = document.createElementNS('http://www.w3.org/2000/svg','path');
+  yAxis.setAttribute('d', `M${pad.l},${height-pad.b} V${pad.t}`); axis.appendChild(yAxis);
+  const yLabel = document.createElementNS('http://www.w3.org/2000/svg','text');
+  const yMid = (height - pad.b + pad.t) / 2;
+  yLabel.setAttribute('x', pad.l - 40);
+  yLabel.setAttribute('y', yMid);
+  yLabel.setAttribute('text-anchor', 'middle');
+  yLabel.setAttribute('font-size', '12');
+  yLabel.setAttribute('fill', 'currentColor');
+  yLabel.setAttribute('transform', `rotate(-90 ${pad.l - 40} ${yMid})`);
+  yLabel.textContent = 'Frequency';
+  axis.appendChild(yLabel);
+  const yTicks = 4;
+  for(let i=1;i<=yTicks;i++){
+    const val = (yMax/yTicks)*i; const yy = y(val);
+    const grid = document.createElementNS('http://www.w3.org/2000/svg','path');
+    grid.setAttribute('d', `M${pad.l},${yy} H${width-pad.r}`); grid.setAttribute('stroke','currentColor'); grid.setAttribute('stroke-width','1'); grid.setAttribute('opacity','0.15'); axis.appendChild(grid);
+  }
+  svg.appendChild(axis);
+
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  const pts = series.map(s => [x(s.x + binW/2), y(s.y)]);
+  const d = [];
+  if(pts.length){
+    d.push(`M ${pts[0][0]} ${y(0)}`);
+    d.push(`L ${pts[0][0]} ${pts[0][1]}`);
+    for(let i=1;i<pts.length;i++){
+      const [x1,y1]=pts[i-1], [x2,y2]=pts[i];
+      const xm=(x1+x2)/2;
+      d.push(`C ${xm} ${y1}, ${xm} ${y2}, ${x2} ${y2}`);
+    }
+    d.push(`L ${pts[pts.length-1][0]} ${y(0)} Z`);
+  }
+  path.setAttribute('d', d.join(' '));
+  path.setAttribute('fill', 'url(#gradArea)');
+  path.setAttribute('stroke', 'var(--brand1)');
+  path.setAttribute('stroke-width','2');
+
+  const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+  const grad = document.createElementNS('http://www.w3.org/2000/svg','linearGradient');
+  grad.setAttribute('id','gradArea'); grad.setAttribute('x1','0');grad.setAttribute('y1','0');grad.setAttribute('x2','0');grad.setAttribute('y2','1');
+  const s1 = document.createElementNS('http://www.w3.org/2000/svg','stop'); s1.setAttribute('offset','0%'); s1.setAttribute('stop-color','var(--brand1)'); s1.setAttribute('stop-opacity','0.35');
+  const s2 = document.createElementNS('http://www.w3.org/2000/svg','stop'); s2.setAttribute('offset','100%'); s2.setAttribute('stop-color','var(--brand2)'); s2.setAttribute('stop-opacity','0.05');
+  grad.append(s1,s2); defs.appendChild(grad); svg.appendChild(defs);
+  svg.appendChild(path);
+
+  const pctsArr = [
+    {label:'P50', day:pcts.p50d},
+    {label:'P85', day:pcts.p85d},
+    {label:'P95', day:pcts.p95d}
+  ];
+  pctsArr.forEach(p=>{
+    const xx = x(p.day);
+    const ln = document.createElementNS('http://www.w3.org/2000/svg','path');
+    ln.setAttribute('d', `M${xx},${height-pad.b} V${pad.t}`);
+    ln.setAttribute('stroke', 'var(--accent)'); ln.setAttribute('stroke-width','2'); ln.setAttribute('opacity', p.label==='P50' ? '0.9':'0.6');
+    svg.appendChild(ln);
+
+    const tag = document.createElementNS('http://www.w3.org/2000/svg','text');
+    tag.setAttribute('x', xx+6); tag.setAttribute('y', pad.t+16); tag.setAttribute('font-size','12'); tag.setAttribute('fill', 'currentColor');
+    tag.textContent = `${p.label}: ${fmtShort.format(addDays(startDate, p.day-1))}`;
+    svg.appendChild(tag);
+  });
+
+  }
+
+/* ======= Wire up form ======= */
+const p50El = document.getElementById('p50');
+const p85El = document.getElementById('p85');
+const p95El = document.getElementById('p95');
+const chart = document.getElementById('chart');
+
+document.getElementById('mcForm').addEventListener('submit', (e)=>{
+  e.preventDefault();
+  try{
+    const startInput = document.getElementById('start');
+    const tasks = parseInt(document.getElementById('tasks').value,10);
+    const runs = 20000;
+    const includeWeekends = true; // weekends always included (no checkbox UI)
+    const periodWeeks = parseInt(document.getElementById('tpSpan')?.value, 10) || 1;
+
+    if(!startInput.valueAsDate) throw new Error('Enter a valid start date.');
+    const startDate = new Date(startInput.value); startDate.setHours(0,0,0,0);
+
+    const samples = Array.from(tpList.querySelectorAll('input')).map(i => Number(i.value));
+    if(samples.filter(v => Number.isFinite(v)).length < MIN_TP) throw new Error(`Enter at least ${MIN_TP} throughput values.`);
+    if(samples.some(v => v < 0)) throw new Error('Throughput cannot be negative.');
+
+    statusEl.textContent = 'Simulating…';
+    const t0 = performance.now();
+    const {durations, p50, p85, p95} = simulate({startDate, totalTasks: tasks, samples, runs, includeWeekends, periodWeeks});
+
+    const p50d = Math.round(percentile(durations, 0.50));
+    const p85d = Math.round(percentile(durations, 0.85));
+    const p95d = Math.round(percentile(durations, 0.95));
+    const t1 = performance.now();
+    statusEl.textContent = `Done (${runs.toLocaleString('en-GB')} runs, ${((t1-t0)/1000).toFixed(4)} s).`;
+
+    const p50Weeks = Math.ceil(p50d / 7);
+    p50El.innerHTML = `With 50% probability we will finish on<br><strong>${fmtPL.format(p50)}</strong> or earlier<br>≈ ${p50Weeks} weeks to complete the scope`;
+    const p85Weeks = Math.ceil(p85d / 7);
+    p85El.innerHTML = `With 85% probability we will finish on<br><strong>${fmtPL.format(p85)}</strong> or earlier<br>≈ ${p85Weeks} weeks to complete the scope`;
+    const p95Weeks = Math.ceil(p95d / 7);
+    p95El.innerHTML = `With 95% probability we will finish on<br><strong>${fmtPL.format(p95)}</strong> or earlier<br>≈ ${p95Weeks} weeks to complete the scope`;
+
+    renderChart(chart, durations, startDate, {
+      p50d: durations[Math.round((durations.length-1)*0.50)],
+      p85d: durations[Math.round((durations.length-1)*0.85)],
+      p95d: durations[Math.round((durations.length-1)*0.95)],
+    });
+
+  }catch(err){
+    console.error(err);
+    statusEl.textContent = err.message || String(err);
+    statusEl.style.color = 'var(--danger)';
+  }
+});
+
+(function preset(){
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const el = document.getElementById('start');
+  if(el && !el.value){
+    el.value = `${yyyy}-${mm}-${dd}`;
+  }
+})();
+</script>
+</body>
+</html>
